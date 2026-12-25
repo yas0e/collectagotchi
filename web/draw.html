@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Draw your creature</title>
+<style>
+  :root { --ink:#e9e9f2; --dim:#8b8ba0; --panel:#1b1b28; --line:#2e2e42; --go:#78ffa0; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:#0e0e16; color:var(--ink);
+    font:15px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  body { padding:12px 12px 28px; max-width:460px; margin:0 auto;
+    -webkit-user-select:none; user-select:none; }
+  body.basic .pro, body.pro .basic { display:none; }
+  h1 { font-size:17px; margin:2px 0 10px; letter-spacing:.04em; }
+  h1 small { display:block; font-size:12px; color:var(--dim); font-weight:normal; letter-spacing:0; }
+  .top { display:flex; gap:10px; align-items:flex-end; margin-bottom:10px; }
+  .top h1 { flex:1; margin:0; }
+  #pv { width:84px; height:84px; border:1px solid var(--line); border-radius:6px;
+    image-rendering:pixelated; flex:none; }
+  #grid { display:block; width:100%; aspect-ratio:1; border:1px solid var(--line);
+    border-radius:6px; touch-action:none; image-rendering:pixelated; cursor:crosshair; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; align-items:center; }
+  .row > span { color:var(--dim); font-size:12px; width:100%; }
+  #modes { margin:0 0 10px; }
+  button { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line);
+    border-radius:6px; padding:9px 10px; flex:1; min-width:0; }
+  button.on { border-color:var(--ink); background:#2a2a3d; }
+  button:active { background:#34344a; }
+  #tools button { padding:9px 2px; font-size:14px; }
+  .sw { flex:none; width:calc((100% - 42px) / 8); aspect-ratio:1; padding:0; border-width:2px; }
+  .sw.on { border-color:#fff; box-shadow:0 0 0 2px #0e0e16 inset; }
+  #picker { align-items:flex-start; }
+  #wheel { flex:none; width:46%; aspect-ratio:1; border:1px solid var(--line);
+    border-radius:6px; touch-action:none; cursor:crosshair; }
+  #side { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+  #now { height:40px; border:1px solid var(--line); border-radius:6px; padding:2px 6px;
+    font-size:11px; text-align:right; }
+  #side label { color:var(--dim); font-size:12px; }
+  #sat { display:block; width:100%; margin:2px 0 0; touch-action:none; }
+  #recent { display:flex; flex-wrap:wrap; gap:4px; }
+  #recent .sw { width:calc((100% - 16px) / 5); }
+  #send { margin-top:6px; width:100%; padding:14px; font-weight:bold; font-size:16px;
+    color:#08130c; background:var(--go); border-color:var(--go); }
+  #send:disabled { opacity:.5; }
+  #msg { min-height:20px; margin-top:10px; text-align:center; color:var(--dim); font-size:13px; }
+  #msg.ok { color:var(--go); } #msg.bad { color:#ff6b6b; }
+</style>
+</head>
+<body class="basic">
+<div class="top">
+  <h1>DRAW YOUR CREATURE<small id="sub"></small></h1>
+  <canvas id="pv" width="120" height="120"></canvas>
+</div>
+
+<div class="row" id="modes">
+  <button data-mode="basic" class="on">BASIC 24x24</button>
+  <button data-mode="pro">PRO 48x48</button>
+</div>
+
+<canvas id="grid" width="480" height="480"></canvas>
+
+<div class="row" id="tools">
+  <button data-tool="pen" class="on">Draw</button>
+  <button data-tool="erase">Erase</button>
+  <button data-tool="fill">Fill</button>
+  <button data-tool="pick" class="pro">Pick</button>
+  <button id="mirror">Mirror</button>
+</div>
+<div class="row basic" id="pal"><span>Colour</span></div>
+<div class="row pro" id="picker">
+  <span>Colour</span>
+  <canvas id="wheel" width="180" height="180"></canvas>
+  <div id="side">
+    <div id="now"></div>
+    <label>Vivid<input id="sat" type="range" min="0" max="100" value="100"></label>
+    <div id="recent"></div>
+  </div>
+</div>
+<div class="row">
+  <button id="undo">Undo</button>
+  <button id="clear">Clear</button>
+  <button id="bounce" class="pro on">Bounce</button>
+</div>
+
+<div id="msg"></div>
+<button id="send">SEND TO COLLECTAGOTCHI</button>
+
+<script>
+// Keep in step with include/custom.h and src/custom/custom_bounce.c.
+const FRAMES = 12, FRAME_MS = 70, BOX = 120;
+const SIZE = { basic: 24, pro: 48 };
+const PRO_LEN = 4 + 48 * 48 * 2;
+const SHADOW = [26, 26, 30];
+
+const PAL = ['000000','2a2a36','ffffff','9aa3b2','4b5263','e5484d','ff8b3d','ffd23f',
+             '8ce05a','2fa866','1fb8b0','3d7dff','2b3a8c','a45cff','ff7ac3','8a5a3b'];
+const PAL_RGB = PAL.map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)));
+
+const art = { basic: new Uint16Array(24 * 24), pro: new Uint16Array(48 * 48) };
+const undoStack = { basic: [], pro: [] };
+const colour = { basic: 2, pro: 0xFFFF };
+let mode = 'basic', N = 24, px = art.basic;
+let tool = 'pen', mirror = false, still = false, recent = [];
+
+const $ = id => document.getElementById(id);
+const grid = $('grid'), g = grid.getContext('2d'), pv = $('pv'), p = pv.getContext('2d');
+
+const to565 = (r, g, b) => (((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)) || 0x0020;
+const rgb565 = v => [Math.round((v >> 11) * 255 / 31), Math.round(((v >> 5) & 63) * 255 / 63),
+                     Math.round((v & 31) * 255 / 31)];
+const rgbOf = v => mode === 'basic' ? PAL_RGB[v] : rgb565(v);
+const css = c => 'rgb(' + c + ')';
+
+function say(text, cls) { $('msg').textContent = text; $('msg').className = cls || ''; }
+
+function gridLines(step, alpha) {
+  const c = grid.width / N;
+  g.strokeStyle = 'rgba(128,128,128,' + alpha + ')'; g.lineWidth = 1; g.beginPath();
+  for (let i = step; i < N; i += step) {
+    g.moveTo(i * c + .5, 0); g.lineTo(i * c + .5, grid.height);
+    g.moveTo(0, i * c + .5); g.lineTo(grid.width, i * c + .5);
+  }
+  g.stroke();
+}
+
+function drawGrid() {
+  const c = grid.width / N;
+  g.fillStyle = '#000'; g.fillRect(0, 0, grid.width, grid.height);
+  for (let i = 0; i < N * N; i++) {
+    if (!px[i]) continue;
+    g.fillStyle = css(rgbOf(px[i]));
+    g.fillRect((i % N) * c, Math.floor(i / N) * c, c, c);
+  }
+  if (N > 24) { gridLines(1, .16); gridLines(8, .3); }
+  else gridLines(1, .28);
+  if (mirror) {                                  
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath();
+    g.moveTo(grid.width / 2, 0); g.lineTo(grid.width / 2, grid.height); g.stroke();
+  }
+}
+
+function snapshot() {
+  const stack = undoStack[mode];
+  stack.push(px.slice());
+  if (stack.length > 40) stack.shift();
+}
+
+function put(x, y, v) {
+  px[y * N + x] = v;
+  if (mirror) px[y * N + (N - 1 - x)] = v;
+}
+
+function flood(x, y, v) {
+  const from = px[y * N + x];
+  if (from === v) return;
+  const todo = [[x, y]];
+  while (todo.length) {
+    const [a, b] = todo.pop();
+    if (a < 0 || b < 0 || a >= N || b >= N || px[b * N + a] !== from) continue;
+    px[b * N + a] = v;
+    todo.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]);
+  }
+}
+
+let last = null;
+function cellAt(e) {
+  const r = grid.getBoundingClientRect();
+  return [Math.min(N - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * N))),
+          Math.min(N - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * N)))];
+}
+
+function stroke(x, y) {
+  const v = tool === 'erase' ? 0 : colour[mode];
+  let [a, b] = last || [x, y];
+  const steps = Math.max(Math.abs(x - a), Math.abs(y - b), 1);
+  for (let i = 0; i <= steps; i++)
+    put(Math.round(a + (x - a) * i / steps), Math.round(b + (y - b) * i / steps), v);
+  last = [x, y];
+}
+grid.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const [x, y] = cellAt(e);
+  if (tool === 'pick') {                          
+    if (px[y * N + x]) setColour(px[y * N + x]);
+    setTool('pen');
+    return;
+  }
+  grid.setPointerCapture(e.pointerId);
+  snapshot();
+  if (tool !== 'erase') remember(colour[mode]);
+  if (tool === 'fill') {
+    flood(x, y, colour[mode]);
+    if (mirror) flood(N - 1 - x, y, colour[mode]);
+  } else { last = null; stroke(x, y); }
+  drawGrid();
+});
+grid.addEventListener('pointermove', e => {
+  if (!last || tool === 'fill') return;
+  e.preventDefault();
+  const [x, y] = cellAt(e);
+  if (x !== last[0] || y !== last[1]) { stroke(x, y); drawGrid(); }
+});
+for (const t of ['pointerup', 'pointercancel']) grid.addEventListener(t, () => { last = null; });
+
+
+const shot = p.createImageData(BOX, BOX);
+function dot(x, y, c) {
+  if (x < 0 || y < 0 || x >= BOX || y >= BOX) return;
+  shot.data.set(c, (y * BOX + x) * 4);
+}
+
+function drawPreview(frame) {
+  for (let i = 0; i < shot.data.length; i += 4) shot.data.set([0, 0, 0, 255], i);
+  let x0 = N, y0 = N, x1 = -1, y1 = -1;
+  for (let i = 0; i < N * N; i++) {
+    if (!px[i]) continue;
+    const x = i % N, y = Math.floor(i / N);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  if (x1 >= 0) {
+    const stand = mode === 'pro' && still;
+    const s = stand ? 0 : Math.sin(2 * Math.PI * (frame % FRAMES) / FRAMES);
+    const up = Math.max(s, 0), down = Math.max(-s, 0);
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, hop = Math.floor(BOX / 12);
+    const room = stand ? BOX : Math.floor(BOX * 4 / 5);
+    const k = Math.min(Math.floor(BOX / 8), Math.floor(room / Math.max(cw, ch)));
+    const w = Math.max(1, Math.floor(cw * k * (1 + .10 * down - .04 * up) + .5));
+    const h = Math.max(1, Math.floor(ch * k * (1 - .10 * down + .05 * up) + .5));
+    const ground = Math.min(BOX - 3, Math.floor((BOX + ch * k) / 2) + Math.floor(hop / 2));
+    const left = Math.floor((BOX - w) / 2);
+    const top = stand ? Math.floor((BOX - h) / 2) : ground - h - Math.floor(hop * up + .5);
+
+    if (!stand) {
+      const rx = Math.max(2, Math.floor(cw * k * (.46 - .14 * up)));
+      const ry = Math.max(2, Math.floor(BOX / 40));
+      for (let dy = -ry; dy <= ry; dy++) {
+        const half = Math.floor(rx * Math.sqrt(1 - dy * dy / (ry * ry + 1)));
+        for (let x = BOX / 2 - half; x <= BOX / 2 + half; x++) dot(x, ground + dy, SHADOW);
+      }
+    }
+    for (let dy = 0; dy < h; dy++) {
+      const row = (y0 + Math.floor(dy * ch / h)) * N;
+      for (let dx = 0; dx < w; dx++) {
+        const v = px[row + x0 + Math.floor(dx * cw / w)];
+        if (v) dot(left + dx, top + dy, rgbOf(v));
+      }
+    }
+  }
+  p.putImageData(shot, 0, 0);
+}
+let frame = 0;
+setInterval(() => drawPreview(frame++), FRAME_MS);
+
+const wheel = $('wheel'), wc = wheel.getContext('2d');
+let sat = 1, ring = null, wheelShot = null, picking = false;
+
+function hsl(h, s, l) {                           // each 0..1
+  const a = s * Math.min(l, 1 - l);
+  const f = n => {
+    const k = (n + h * 12) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return [f(0), f(8), f(4)];
+}
+const wheelAt = (fx, fy) => hsl(Math.min(fx, .9999), sat, 1 - fy);
+
+function drawWheel() {
+  const W = wheel.width;
+  if (!wheelShot) {
+    wheelShot = wc.createImageData(W, W);
+    for (let y = 0; y < W; y++)
+      for (let x = 0; x < W; x++)
+        wheelShot.data.set([...wheelAt(x / W, y / (W - 1)), 255], (y * W + x) * 4);
+  }
+  wc.putImageData(wheelShot, 0, 0);
+  if (!ring) return;
+  for (const [width, ink] of [[4, '#000'], [2, '#fff']]) {
+    wc.lineWidth = width; wc.strokeStyle = ink; wc.beginPath();
+    wc.arc(ring[0] * W, ring[1] * W, 8, 0, 7); wc.stroke();
+  }
+}
+
+function pickWheel(e) {
+  const r = wheel.getBoundingClientRect();
+  const fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  const c = wheelAt(fx, fy);
+  setColour(to565(c[0], c[1], c[2]));
+  ring = [fx, fy];
+  drawWheel();
+}
+wheel.addEventListener('pointerdown', e => {
+  e.preventDefault(); wheel.setPointerCapture(e.pointerId); picking = true; pickWheel(e);
+});
+wheel.addEventListener('pointermove', e => { if (picking) { e.preventDefault(); pickWheel(e); } });
+for (const t of ['pointerup', 'pointercancel']) wheel.addEventListener(t, () => { picking = false; });
+$('sat').oninput = () => { sat = $('sat').value / 100; wheelShot = null; ring = null; drawWheel(); };
+
+function showColour() {
+  const c = rgb565(colour.pro);
+  $('now').style.background = css(c);
+  $('now').style.color = c[0] * 3 + c[1] * 6 + c[2] > 1300 ? '#000' : '#fff';
+  $('now').textContent = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+function setColour(v) {
+  colour.pro = v; ring = null;
+  drawWheel(); showColour();
+  if (tool !== 'fill') setTool('pen');
+}
+
+function remember(v) {
+  if (mode !== 'pro') return;
+  recent = [v, ...recent.filter(x => x !== v)].slice(0, 10);
+  $('recent').textContent = '';
+  for (const x of recent) {
+    const b = document.createElement('button');
+    b.className = 'sw'; b.style.background = css(rgb565(x));
+    b.onclick = () => setColour(x);
+    $('recent').appendChild(b);
+  }
+}
+
+// ---- controls ----------------------------------------------------------------
+PAL.forEach((hex, i) => {
+  if (!i) return;                                 // entry 0 is the background
+  const b = document.createElement('button');
+  b.className = 'sw' + (i === colour.basic ? ' on' : ''); b.style.background = '#' + hex;
+  b.onclick = () => {
+    $('pal').querySelectorAll('.sw').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); colour.basic = i;
+    if (tool === 'erase') setTool('pen');
+  };
+  $('pal').appendChild(b);
+});
+
+function setTool(t) {
+  tool = t;
+  $('tools').querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+}
+$('tools').querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('mirror').onclick = () => { mirror = !mirror; $('mirror').classList.toggle('on', mirror); drawGrid(); };
+$('undo').onclick = () => {
+  if (undoStack[mode].length) { px = art[mode] = undoStack[mode].pop(); drawGrid(); }
+};
+$('clear').onclick = () => { snapshot(); px = art[mode] = new Uint16Array(N * N); drawGrid(); };
+
+function setBounce(on) { still = !on; $('bounce').classList.toggle('on', on); }
+$('bounce').onclick = () => setBounce(still);
+
+function setMode(m) {
+  mode = m; N = SIZE[m]; px = art[m]; last = null;
+  document.body.className = m;
+  $('modes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('sub').textContent = m === 'pro'
+    ? 'one per Collectagotchi. any colour, finer grid, bounce if you want it.'
+    : 'one per Collectagotchi. it will have idle bounce animation.';
+  if (tool === 'pick') setTool('pen');
+  drawGrid();
+}
+$('modes').querySelectorAll('button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+// ---- to the badge and back ------------------------------------------------
+function encode() {
+  if (mode === 'basic') {
+    let s = PAL.join('');
+    for (let i = 0; i < N * N; i++) s += px[i].toString(16);
+    return s;
+  }
+  const out = new Uint8Array(PRO_LEN);
+  out.set([80, 82, 79, still ? 1 : 0]);
+  px.forEach((v, i) => { out[4 + i * 2] = v >> 8; out[5 + i * 2] = v & 255; });
+  return out;
+}
+
+function decode(b) {
+  if (b.length === PRO_LEN && b[0] === 80 && b[1] === 82 && b[2] === 79) {
+    for (let i = 0; i < 48 * 48; i++) art.pro[i] = b[4 + i * 2] << 8 | b[5 + i * 2];
+    setBounce(!(b[3] & 1));
+    return 'pro';
+  }
+  const s = new TextDecoder().decode(b).trim();
+  if (s.length !== 96 + 24 * 24 || /[^0-9a-f]/i.test(s)) return '';
+  for (let i = 0; i < 24 * 24; i++) art.basic[i] = parseInt(s[96 + i], 16);
+  return 'basic';
+}
+
+$('send').onclick = async () => {
+  if (!px.some(v => v)) { say('Draw something first.', 'bad'); return; }
+  $('send').disabled = true; say('Sending...');
+  try {
+    const r = await fetch('/save', { method: 'POST', body: encode() });
+    if (r.ok) say('On your Collectagotchi! Press its right button when done.', 'ok');
+    else say(r.status === 429 ? 'Too fast. Try again.' : 'The Collectagotchi refused it.', 'bad');
+  } catch (e) {
+    say('Could not reach the Collectagotchi. Still on its WiFi?', 'bad');
+  }
+  $('send').disabled = false;
+};
+
+fetch('/sprite').then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
+  const had = buf && decode(new Uint8Array(buf));
+  if (had) setMode(had);
+}).catch(() => {});
+
+setMode('basic');
+drawWheel();
+showColour();
+</script>
+</body>
+</html>

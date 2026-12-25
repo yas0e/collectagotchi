@@ -1,0 +1,9 @@
+.pio/
+build/
+sdkconfig.old
+sdkconfig.collectagotchi
+*.pack
+art_*.bin
+.DS_Store
+.vscode/
+.github/instructions/codacy.instructions.md
