@@ -1,8 +1,466 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Collectagotchi</title>
-<h1>Collectagotchi</h1>
-<p>Coming soon.</p>
+<meta name="description" content="Collectagotchi: a pocket badge with one unique creature. Collect the rest over Bluetooth.">
+<meta name="theme-color" content="#f3eefb">
+<script>
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('theme'); } catch (e) {}
+    var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
+<style>
+  @font-face {
+    font-family: "Yellowtail";            /* the script on the printed case (Apache 2.0, see fonts/) */
+    src: url("fonts/Yellowtail-Regular.ttf") format("truetype");
+    font-display: swap;
+  }
+  :root {
+    --bg: #f3eefb; --bg-deep: #e6dbf6; --ink: #2a1c3f; --dim: #68587f; --accent: #8344b0;
+    --line: rgba(131, 68, 176, .22); --soft: rgba(131, 68, 176, .08); --glow: transparent;
+    --title-shadow: 0 2px 0 rgba(255, 255, 255, .7);
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #100b12; --bg-deep: #1c1220; --ink: #f6ecf1; --dim: #b9a6b4; --accent: #f17b8f;
+    --line: rgba(241, 123, 143, .26); --soft: rgba(241, 123, 143, .09); --glow: rgba(241, 123, 143, .16);
+    --title-shadow: 0 0 18px rgba(241, 123, 143, .55), 0 0 46px rgba(241, 123, 143, .3);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         transition: background-color .35s, color .35s; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+  /* ---- theme switch, top left */
+  .theme { position: fixed; top: 14px; left: 14px; z-index: 20; display: inline-flex; align-items: center;
+           width: 62px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 999px;
+           background: var(--bg); color: var(--accent); cursor: pointer;
+           box-shadow: 0 2px 10px rgba(20, 8, 30, .12); transition: background-color .35s, border-color .35s; }
+  .theme svg { position: absolute; top: 7px; width: 16px; height: 16px; fill: none; stroke: currentColor;
+               stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+  .theme .sun { left: 8px; } .theme .moon { right: 8px; }
+  .theme::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+                  background: var(--accent); opacity: .9; transition: transform .3s cubic-bezier(.5, 0, .2, 1); }
+  :root[data-theme="dark"] .theme::after { transform: translateX(30px); }
+  @media (prefers-reduced-motion: reduce) { .theme::after, body { transition: none; } }
+
+  /* ---- the badge */
+  .hero { --view: 100vh; --title: clamp(2.6rem, min(13vw, calc(var(--view) * .15)), 7.2rem);
+          min-height: var(--view); display: flex; flex-direction: column; align-items: center;
+          justify-content: center; gap: 4px; padding: 52px 16px 18px; text-align: center;
+          background: radial-gradient(110% 80% at 50% 12%, transparent 0%, transparent 45%, var(--bg-deep) 100%); }
+  @supports (height: 100svh) { .hero { --view: 100svh; } }
+  .title { margin: 0; padding: 0 .25em; font: 400 var(--title)/1.15 "Yellowtail", "Brush Script MT", cursive;
+           color: var(--accent); text-shadow: var(--title-shadow); }
+  .stage { position: relative;
+           width: min(100%, 760px, max(260px, calc((var(--view) - 116px - var(--title) * 1.15) * 4 / 3))); }
+  .stage::before { content: ""; position: absolute; inset: 8% 6%; border-radius: 50%; pointer-events: none;
+                   background: radial-gradient(closest-side, var(--glow), transparent); }
+  collectagotchi-viewer { position: relative; width: 100%; color: var(--accent); }
+  collectagotchi-viewer p { margin: 0; padding: 0 24px; color: var(--dim); }
+  .more { display: inline-block; padding: 6px 12px; color: var(--dim); font-size: .95rem; text-decoration: none; }
+  .more:hover { color: var(--accent); }
+  .more b { font-weight: 600; color: var(--accent); }
+
+  .portal { position: fixed; z-index: 30; background: #000; image-rendering: pixelated; pointer-events: none; }
+
+  /* ---- README */
+  .readme { max-width: 780px; margin: 0 auto; padding: 28px 20px 96px; scroll-margin-top: 0; outline: none; }
+  .crumbs { display: flex; justify-content: space-between; gap: 16px; padding: 0 0 18px 64px; min-height: 32px;
+            font-size: .9rem; align-items: center; }
+  .crumbs a { text-decoration: none; }
+  @media (max-width: 940px) {
+    .crumbs { position: sticky; top: 0; z-index: 10; margin: 0 -20px 14px; padding: 6px 20px 6px 88px; min-height: 60px;
+              background: var(--bg); border-bottom: 1px solid var(--line); transition: background-color .35s; }
+    .readme h2, .readme h3, .readme h4 { scroll-margin-top: 76px; }
+  }
+  .crumbs a:hover { text-decoration: underline; }
+  .readme h2 { margin: 2.4em 0 .6em; padding-bottom: .3em; border-bottom: 1px solid var(--line);
+               font-size: 1.55rem; line-height: 1.25; letter-spacing: -.01em; }
+  .readme h3 { margin: 2em 0 .5em; font-size: 1.2rem; line-height: 1.3; }
+  .readme h4 { margin: 1.6em 0 .4em; font-size: 1.02rem; }
+  .readme h2, .readme h3, .readme h4 { scroll-margin-top: 16px; text-wrap: balance; }
+  .readme > p:first-of-type { font-size: 1.14rem; color: var(--ink); }
+  .readme p, .readme ul, .readme ol { margin: 0 0 1.05em; }
+  .readme ul, .readme ol { padding-left: 1.35em; }
+  .readme li { margin: .3em 0; }
+  .readme li::marker { color: var(--accent); }
+  .readme strong { font-weight: 650; }
+  .readme code { padding: .12em .38em; border-radius: 5px; background: var(--soft);
+                 font: .88em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .readme pre { margin: 0 0 1.2em; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px;
+                background: var(--soft); overflow-x: auto; }
+  .readme pre code { padding: 0; background: none; font-size: .85rem; line-height: 1.55; overflow-wrap: normal; }
+  .readme img { max-width: 100%; height: auto; }
+  .table-wrap { margin: 0 0 1.2em; overflow-x: auto; }
+  .readme table { border-collapse: collapse; font-size: .95rem; font-variant-numeric: tabular-nums; }
+  .readme th, .readme td { padding: 7px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .readme th { background: var(--soft); font-weight: 650; }
+  .readme hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+  .foot { margin-top: 3.5em; padding-top: 1.2em; border-top: 1px solid var(--line); color: var(--dim); font-size: .9rem; }
+</style>
+<script src="collectagotchi-viewer.js" defer></script>
+</head>
+<body>
+
+<button class="theme" id="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+  <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+</button>
+
+<header class="hero" id="top">
+  <h1 class="title">Collectagotchi</h1>
+  <div class="stage">
+    <collectagotchi-viewer id="badge" src="collectagotchi.glb"
+        screen="screen.webp" screen-frames="36" screen-cols="6" screen-ms="143"
+        hint=""
+        aria-label="The Collectagotchi badge in 3D. Drag or use the arrow keys to rotate it, press Enter to flip it over.">
+      <p>Your browser can't show the 3D badge here.</p>
+    </collectagotchi-viewer>
+  </div>
+  <a class="more" id="more" href="#readme"><b>Tap the screen</b> to read what it does &darr;</a>
+</header>
+
+<main class="readme" id="readme" tabindex="-1">
+  <nav class="crumbs" aria-label="Page">
+    <a href="#top">&uarr; Back to the badge</a>
+    <a href="https://github.com/yas0e/collectagotchi">Source on GitHub</a>
+  </nav>
+<p>Firmware for a pocket badge: an ESP32-C3 SuperMini with a 1.3&quot; 240x240 ST7789
+screen, two buttons and a small battery.</p>
+<p>Every badge has 1 unique creature, then you need to collect the rest:</p>
+<ul>
+<li>The first time it is started it prints YOUR SECRET IMAGE IS..., scrambles
+digits like a slot machine, and lands on its own number. From then on it
+plays that creature&#39;s animation.</li>
+<li>Bring two badges close and each collects the other&#39;s creature over
+Bluetooth.</li>
+<li>Tapping a secret code on the buttons unlocks the set&#39;s hidden entry.</li>
+<li>The last number of every set is blank until the badge&#39;s owner draws it, on
+a web page the badge serves itself.</li>
+</ul>
+<p>Which creature a badge is comes from its MAC address, so it can&#39;t be rerolled.
+One firmware binary works for every badge, and a different set is just a
+different art image. This repository is the firmware only. It has no art and
+no tool to make any, but the <a href="#the-art-pack">art pack format</a> is simple and
+documented below.</p>
+<p>Pure C on ESP-IDF, built with PlatformIO.</p>
+<h2 id="hardware">Hardware</h2>
+<p>The screen&#39;s header is soldered straight into the SuperMini&#39;s left pin row:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Screen</th>
+<th>GND</th>
+<th>VCC</th>
+<th>SCL</th>
+<th>SDA</th>
+<th>RES</th>
+<th>DC</th>
+<th>BLK</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>C3</td>
+<td>G</td>
+<td>3V3</td>
+<td>GPIO4</td>
+<td>GPIO3</td>
+<td>GPIO2</td>
+<td>GPIO1</td>
+<td>GPIO0</td>
+</tr>
+</tbody></table></div>
+<p>Two buttons on the case go to ground: <strong>left = GPIO6</strong>, <strong>right = GPIO5</strong>.
+The SuperMini&#39;s BOOT button (GPIO9) is the third, reachable only with the
+case open. The pins are in <code>include/panel_internal.h</code>.</p>
+<h2 id="build-and-flash">Build and flash</h2>
+<pre><code>python3 -m venv .venv
+.venv/bin/pip install platformio
+export PATH=&quot;$PWD/.venv/bin:$PATH&quot;
+
+make                      # build
+make flash                # bootloader + partition table + firmware
+make art ART=my_art.bin   # an art pack, to the &#39;art&#39; partition
+make monitor              # serial log
+</code></pre>
+<p><code>PORT=/dev/cu.usbmodem1101</code> on any of those picks the serial port. The
+Makefile only wraps PlatformIO; <code>pio run</code> and <code>pio run -t upload</code> work as well.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Partition</th>
+<th>Offset</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>nvs</td>
+<td><code>0x9000</code></td>
+<td>20 kB</td>
+</tr>
+<tr>
+<td>app</td>
+<td><code>0x10000</code></td>
+<td>1 MB</td>
+</tr>
+<tr>
+<td>art</td>
+<td><code>0x110000</code></td>
+<td>2.9 MB</td>
+</tr>
+</tbody></table></div>
+<p>A badge with nothing in its art partition shows NO ART and waits.</p>
+<p>A badge that has never been started is <a href="#the-box-state">boxed</a> and has no
+serial port while it sleeps.</p>
+<h2 id="using-it">Using it</h2>
+<div class="table-wrap"><table>
+<tbody><tr>
+<td>hold left</td>
+<td>next creature you have unlocked</td>
+</tr>
+<tr>
+<td>hold right</td>
+<td>sleep mode; hold right again to wake</td>
+</tr>
+<tr>
+<td>left x 3</td>
+<td>Bluetooth for one minute</td>
+</tr>
+<tr>
+<td>right x 3</td>
+<td>draw mode</td>
+</tr>
+<tr>
+<td>? in Morse</td>
+<td>the hidden entry</td>
+</tr>
+<tr>
+<td>BOOT, inside the opened case, held 6 s</td>
+<td>wipe the badge</td>
+</tr>
+</tbody></table></div>
+<h3 id="bluetooth">Bluetooth</h3>
+<p><strong>Tap left 3 times</strong> (gaps under 1.5 s) to run Bluetooth for one minute. It is
+off otherwise!</p>
+<p>Every badge both advertises and scans, so meeting is symmetric and nothing
+ever connects or pairs :-)</p>
+<h3 id="draw-your-own-creature">Draw your own creature</h3>
+<p><strong>Tap right 3 times</strong> and the badge restarts as a WiFi hotspot named <code>CCC-</code>
+plus its board ID, showing a password made up for that session. Join it with a
+phone and a page should open by itself (if it doesn&#39;t: <code>http://192.168.4.1</code>). Draw
+on the grid, press SEND TO COLLECTAGOTCHI, and the creature appears on the
+badge, bouncing. Keep editing and sending for as long as you like.</p>
+<p>The page has two modes, and the badge keeps what was sent last:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>BASIC</th>
+<th>PRO</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>grid</td>
+<td>24x24</td>
+<td>48x48</td>
+</tr>
+<tr>
+<td>colours</td>
+<td>15, from a fixed palette</td>
+<td>any the screen can show (16 bits)</td>
+</tr>
+<tr>
+<td>choosing one</td>
+<td>a row of swatches</td>
+<td>a square of every hue from white to black, with a ring where you picked; a slider drains it to greys; the colours you last used; and Pick, which takes one back off the drawing</td>
+</tr>
+<tr>
+<td>on the badge</td>
+<td>bounces</td>
+<td>bounces, or stands still with Bounce off</td>
+</tr>
+<tr>
+<td>size in flash</td>
+<td>672 characters</td>
+<td>4612 bytes</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>One per badge.</strong> Sending again replaces it, whichever mode it was.</li>
+<li><strong>It is the last number of the set.</strong></li>
+<li><strong>It is never traded.</strong></li>
+</ul>
+<p>Who can draw on a badge: anyone who can read its screen. The hotspot is WPA2, its password is eight random digits that exist only for that session and only on the badge&#39;s screen (and its serial log), and it accepts one device at a time.</p>
+<h3 id="battery">Battery</h3>
+<p>There is no wire to measure the cell, so the chip&#39;s brownout detector does it
+(<code>src/battery</code>).</p>
+<ul>
+<li><strong>PLEASE CHARGE ME.</strong> When the supply really gives out, the badge says so
+and deep-sleeps instead of reboot-looping the cell flat. It wakes on the
+right button, or by itself within five minutes of being plugged into a
+computer. After a wall charger, press the right button.</li>
+<li><strong>BATTERY LOW.</strong> The screen gives out before the chip does, so every two
+seconds the same detector is borrowed as a voltmeter. Under about
+3.1 V for ten seconds, the art shows BATTERY LOW for a moment.</li>
+</ul>
+<h3 id="the-box-state">The box state</h3>
+<p>The badge has no power switch, and the reveal plays once. So a badge that has
+never shown its creature is <strong>boxed</strong>.</p>
+<ul>
+<li><strong>Right button</strong> wakes it to the start screen.</li>
+<li><strong>Left button</strong> on the start screen starts it: the reveal, then the art.</li>
+</ul>
+<p>There is no reset on the case buttons, only on the board itself when you open the case:</p>
+<ul>
+<li><strong>RST</strong> restarts the badge but wipes nothing.</li>
+<li><strong>BOOT, held for 6 s while the art plays</strong>, wipes it completely.</li>
+</ul>
+<h2 id="the-art-pack">The art pack</h2>
+<p>The <code>art</code> partition holds one pack: a header, a table of animations, and
+their frames.</p>
+<pre><code>header, 12 bytes
+  u32  magic       &quot;ARTP&quot;
+  u16  version     3 (2 is still read)
+  u16  count       number of animations, at most 32
+  u32  reserved
+
+count x animation, 32 bytes each
+  char label[16]   what the screen shows, e.g. &quot;025&quot;
+  u16  w, h        120, 120
+  u16  frames
+  u16  frame_ms
+  u16  flags
+  u16  reserved
+  u32  offset      of its frame data, from the start of the partition
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>0x0001</code></td>
+<td>hidden</td>
+<td>kept out of the roll</td>
+</tr>
+<tr>
+<td><code>0x0002</code></td>
+<td>via Morse</td>
+<td>unlocked by the button combo</td>
+</tr>
+<tr>
+<td><code>0x0004</code></td>
+<td>via Bluetooth</td>
+<td>unlocked by meeting any other badge</td>
+</tr>
+<tr>
+<td><code>0x0008</code></td>
+<td>RLE</td>
+<td>frames are run-length encoded</td>
+</tr>
+</tbody></table></div>
+<p>A badge&#39;s own creature is picked from the animations that are not hidden, by
+a hash of its MAC.</p>
+  <p class="foot">This page is the project's <a href="https://github.com/yas0e/collectagotchi#readme">README</a>.</p>
+</main>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var badge = document.getElementById('badge');
+  var readme = document.getElementById('readme');
+  var button = document.getElementById('theme');
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+
+  // The two prints. Light: the lilac case. Dark: black with pink.
+  var PRINTS = {
+    light: { body: '#AE96D4', accent: '#8344B0', page: '#f3eefb' },
+    dark: { body: '#1E1B20', accent: '#F17B8F', page: '#100b12' }
+  };
+
+  function show(theme) {
+    var print = PRINTS[theme];
+    root.dataset.theme = theme;
+    badge.setAttribute('body', print.body);
+    badge.setAttribute('accent', print.accent);
+    button.setAttribute('aria-checked', String(theme === 'dark'));
+    themeMeta.setAttribute('content', print.page);
+  }
+  show(root.dataset.theme === 'dark' ? 'dark' : 'light');
+
+  button.addEventListener('click', function () {
+    var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    show(next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+    var saved = null;
+    try { saved = localStorage.getItem('theme'); } catch (err) {}
+    if (!saved) show(e.matches ? 'dark' : 'light');
+  });
+
+  // ---- a tap on the badge's screen: the screen grows until it is the page, then the README is there
+  function arrive() {
+    readme.scrollIntoView({ behavior: 'instant', block: 'start' });
+    if (location.hash !== '#readme') history.pushState(null, '', '#readme');
+    readme.focus({ preventScroll: true });
+  }
+
+  var entering = false;
+  async function enter() {
+    if (entering) return;
+    entering = true;
+    try {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !document.body.animate) { arrive(); return; }
+      badge.hold();
+      await badge.faceFront();
+      var from = badge.screenRect();
+      if (!from) { arrive(); return; }
+
+      var portal = document.createElement('canvas');
+      portal.className = 'portal';
+      portal.width = portal.height = 240;
+      document.body.appendChild(portal);
+      var painting = true;
+      (function paint() {
+        if (!painting) return;
+        badge.paintScreen(portal);
+        requestAnimationFrame(paint);
+      })();
+
+      var side = Math.max(innerWidth, innerHeight) * 1.04;
+      var box = function (r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; };
+      var to = { left: (innerWidth - side) / 2, top: (innerHeight - side) / 2, width: side, height: side };
+      await portal.animate([box(from), box(to)], { duration: 800, easing: 'cubic-bezier(.7, 0, .25, 1)', fill: 'forwards' }).finished;
+      arrive();
+      await portal.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' }).finished;
+      painting = false;
+      portal.remove();
+    } finally {
+      if (badge.release) badge.release();
+      entering = false;
+    }
+  }
+
+  badge.addEventListener('screenclick', function (e) {
+    e.preventDefault();
+    enter();
+  });
+})();
+</script>
+</body>
 </html>
