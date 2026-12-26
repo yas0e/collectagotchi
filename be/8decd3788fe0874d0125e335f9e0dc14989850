@@ -1,0 +1,28 @@
+docs/index.html
+  s_5ba7f45a315d34::t_576ba86d35d8b4 3,5,7-465
+docs/collectagotchi-viewer.js
+  s_5ba7f45a315d34::t_576ba86d35d8b4 1-3840
+docs/fonts/Yellowtail-LICENSE.txt
+  s_5ba7f45a315d34::t_576ba86d35d8b4 1-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "be8decd3788fe0874d0125e335f9e0dc14989850",
+  "prompts": {},
+  "humans": {
+    "h_6b161f7acbd605": {
+      "author": "s0nia <yas0e@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_5ba7f45a315d34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d663f3d2-3c38-4ba0-9060-fb4d4e98bc16",
+        "model": "unknown"
+      },
+      "human_author": "s0nia <yas0e@users.noreply.github.com>"
+    }
+  }
+}
