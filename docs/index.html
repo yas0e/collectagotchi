@@ -125,7 +125,7 @@
         screen="screen.webp" screen-frames="36" screen-cols="6" screen-ms="143"
         hint=""
         aria-label="The Collectagotchi badge in 3D. Drag or use the arrow keys to rotate it, press Enter to flip it over.">
-      <p>Your browser can't show the 3D badge here.</p>
+      <p>3D model is loading...</p>
     </collectagotchi-viewer>
   </div>
   <a class="more" id="more" href="#readme"><b>Tap the screen</b> to read what it does &darr;</a>
@@ -455,6 +455,14 @@ a hash of its MAC.</p>
       entering = false;
     }
   }
+
+  function showModelError() {
+    badge.querySelector('p').textContent = "Couldn't load the 3D model.";
+  }
+  badge.addEventListener('error', showModelError);
+  customElements.whenDefined('collectagotchi-viewer').then(function () {
+    if (!badge.renderer) showModelError();
+  });
 
   badge.addEventListener('screenclick', function (e) {
     e.preventDefault();
