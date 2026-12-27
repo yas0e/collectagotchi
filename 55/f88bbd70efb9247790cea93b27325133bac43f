@@ -1,0 +1,14 @@
+README.md
+  h_6b161f7acbd605 169,174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "55f88bbd70efb9247790cea93b27325133bac43f",
+  "prompts": {},
+  "humans": {
+    "h_6b161f7acbd605": {
+      "author": "s0nia <yas0e@users.noreply.github.com>"
+    }
+  }
+}
