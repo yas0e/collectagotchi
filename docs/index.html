@@ -63,7 +63,7 @@
   .title { margin: 0; padding: 0 .25em; font: 400 var(--title)/1.15 "Yellowtail", "Brush Script MT", cursive;
            color: var(--accent); text-shadow: var(--title-shadow); }
   .stage { position: relative;
-           width: min(100%, 760px, max(260px, calc((var(--view) - 116px - var(--title) * 1.15) * 4 / 3))); }
+           width: min(100%, 760px, max(260px, calc((var(--view) - 142px - var(--title) * 1.15) * 4 / 3))); }
   .stage::before { content: ""; position: absolute; inset: 8% 6%; border-radius: 50%; pointer-events: none;
                    background: radial-gradient(closest-side, var(--glow), transparent); }
   collectagotchi-viewer { position: relative; width: 100%; color: var(--accent); }
@@ -71,6 +71,7 @@
   .more { display: inline-block; padding: 6px 12px; color: var(--dim); font-size: .95rem; text-decoration: none; }
   .more:hover { color: var(--accent); }
   .more b { font-weight: 600; color: var(--accent); }
+  .credit { margin: 0; color: var(--dim); font-size: .85rem; }
 
   .portal { position: fixed; z-index: 30; background: #000; image-rendering: pixelated; pointer-events: none; }
 
@@ -128,7 +129,8 @@
       <p>3D model is loading...</p>
     </collectagotchi-viewer>
   </div>
-  <a class="more" id="more" href="#readme"><b>Tap the screen</b> to read what it does &darr;</a>
+  <a class="more" id="more" href="#readme"><b>Tap the screen</b> to read what it does</a>
+  <p class="credit">Art on the screen by <a href="https://www.instagram.com/ranuncoolus/">@ranuncoolus</a></p>
 </header>
 
 <main class="readme" id="readme" tabindex="-1">
@@ -151,9 +153,8 @@ a web page the badge serves itself.</li>
 </ul>
 <p>Which creature a badge is comes from its MAC address, so it can&#39;t be rerolled.
 One firmware binary works for every badge, and a different set is just a
-different art image. This repository is the firmware only. It has no art and
-no tool to make any, but the <a href="#the-art-pack">art pack format</a> is simple and
-documented below.</p>
+different art image. This repository is the firmware only. It has no art packs,
+but the <a href="#the-art-pack">art pack format</a> is simple and documented below.</p>
 <p>Pure C on ESP-IDF, built with PlatformIO.</p>
 <h2 id="hardware">Hardware</h2>
 <p>The screen&#39;s header is soldered straight into the SuperMini&#39;s left pin row:</p>
@@ -301,7 +302,9 @@ badge, bouncing. Keep editing and sending for as long as you like.</p>
 <li><strong>It is the last number of the set.</strong></li>
 <li><strong>It is never traded.</strong></li>
 </ul>
-<p>Who can draw on a badge: anyone who can read its screen. The hotspot is WPA2, its password is eight random digits that exist only for that session and only on the badge&#39;s screen (and its serial log), and it accepts one device at a time.</p>
+<p>Who can draw on a badge: anyone who can read its screen. The hotspot is WPA2, its
+password is eight random digits that exist only for that session and only on the
+badge&#39;s screen (and its serial log), and it accepts one device at a time.</p>
 <h3 id="battery">Battery</h3>
 <p>There is no wire to measure the cell, so the chip&#39;s brownout detector does it
 (<code>src/battery</code>).</p>
@@ -321,7 +324,8 @@ never shown its creature is <strong>boxed</strong>.</p>
 <li><strong>Right button</strong> wakes it to the start screen.</li>
 <li><strong>Left button</strong> on the start screen starts it: the reveal, then the art.</li>
 </ul>
-<p>There is no reset on the case buttons, only on the board itself when you open the case:</p>
+<p>There is no reset on the case buttons, only on the board itself when you open the
+case:</p>
 <ul>
 <li><strong>RST</strong> restarts the badge but wipes nothing.</li>
 <li><strong>BOOT, held for 6 s while the art plays</strong>, wipes it completely.</li>
@@ -375,6 +379,52 @@ count x animation, 32 bytes each
 </tbody></table></div>
 <p>A badge&#39;s own creature is picked from the animations that are not hidden, by
 a hash of its MAC.</p>
+<h2 id="art-credits">Art credits</h2>
+<p>The list of artist who contributed their art to make this project happen!</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Art</th>
+<th>Artist</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>003/also featured on the website&#39;s 3D badge</td>
+<td><a href="https://www.instagram.com/ranuncoolus/">@ranuncoolus</a></td>
+</tr>
+<tr>
+<td>006</td>
+<td><a href="https://www.instagram.com/ranuncoolus/">@ranuncoolus</a></td>
+</tr>
+<tr>
+<td>007</td>
+<td><a href="https://www.instagram.com/ranuncoolus/">@ranuncoolus</a></td>
+</tr>
+<tr>
+<td>008</td>
+<td>karina shalabayeva</td>
+</tr>
+<tr>
+<td>009</td>
+<td><a href="https://www.instagram.com/ranuncoolus/">@ranuncoolus</a></td>
+</tr>
+<tr>
+<td>010</td>
+<td><a href="https://www.instagram.com/ranuncoolus/">@ranuncoolus</a></td>
+</tr>
+<tr>
+<td>011</td>
+<td><a href="https://www.instagram.com/ranuncoolus/">@ranuncoolus</a></td>
+</tr>
+<tr>
+<td>012</td>
+<td>karina shalabayeva</td>
+</tr>
+<tr>
+<td>013</td>
+<td><a href="https://www.instagram.com/yiziyizi011/">@yiziyizi011</a></td>
+</tr>
+</tbody></table></div>
   <p class="foot">This page is the project's <a href="https://github.com/yas0e/collectagotchi#readme">README</a>.</p>
 </main>
 

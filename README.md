@@ -16,9 +16,8 @@ Every badge has 1 unique creature, then you need to collect the rest:
 
 Which creature a badge is comes from its MAC address, so it can't be rerolled.
 One firmware binary works for every badge, and a different set is just a
-different art image. This repository is the firmware only. It has no art and
-no tool to make any, but the [art pack format](#the-art-pack) is simple and
-documented below.
+different art image. This repository is the firmware only. It has no art packs,
+but the [art pack format](#the-art-pack) is simple and documented below.
 
 Pure C on ESP-IDF, built with PlatformIO.
 
@@ -100,9 +99,11 @@ The page has two modes, and the badge keeps what was sent last:
 
 - **One per badge.** Sending again replaces it, whichever mode it was.
 - **It is the last number of the set.**
-- **It is never traded.** 
+- **It is never traded.**
 
-Who can draw on a badge: anyone who can read its screen. The hotspot is WPA2, its password is eight random digits that exist only for that session and only on the badge's screen (and its serial log), and it accepts one device at a time.
+Who can draw on a badge: anyone who can read its screen. The hotspot is WPA2, its
+password is eight random digits that exist only for that session and only on the
+badge's screen (and its serial log), and it accepts one device at a time.
 
 ### Battery
 
@@ -125,7 +126,8 @@ never shown its creature is **boxed**.
 - **Right button** wakes it to the start screen.
 - **Left button** on the start screen starts it: the reveal, then the art.
 
-There is no reset on the case buttons, only on the board itself when you open the case:
+There is no reset on the case buttons, only on the board itself when you open the
+case:
 
 - **RST** restarts the badge but wipes nothing.
 - **BOOT, held for 6 s while the art plays**, wipes it completely.
@@ -161,3 +163,19 @@ count x animation, 32 bytes each
 
 A badge's own creature is picked from the animations that are not hidden, by
 a hash of its MAC.
+
+## Art credits
+
+The list of artist who contributed their art to make this project happen!
+
+| Art | Artist |
+|---|---|
+| 003/also featured on the website's 3D badge | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
+| 006 | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
+| 007 | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
+| 008 | karina shalabayeva |
+| 009 | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
+| 010 | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
+| 011 | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
+| 012 | karina shalabayeva |
+| 013 | [@yiziyizi011](https://www.instagram.com/yiziyizi011/) |
