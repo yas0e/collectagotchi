@@ -1,0 +1,15 @@
+docs/index.html
+  h_6b161f7acbd605 396-397
+  h_6b161f7acbd605 398-399
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2cb8cec17ff09ca11aeb4deba4051ed036a533de",
+  "prompts": {},
+  "humans": {
+    "h_6b161f7acbd605": {
+      "author": "s0nia <yas0e@users.noreply.github.com>"
+    }
+  }
+}
