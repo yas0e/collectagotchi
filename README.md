@@ -166,11 +166,12 @@ a hash of its MAC.
 
 ## Art credits
 
-The list of artist who contributed their art to make this project happen!
+The list of artists who contributed their art to make this project happen!
 
 | Art | Artist |
 |---|---|
 | 003/also featured on the website's 3D badge | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
+| 004 | [maryna kharchenko](https://github.com/marynakharchenko) |
 | 006 | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
 | 007 | [@ranuncoolus](https://www.instagram.com/ranuncoolus/) |
 | 008 | karina shalabayeva |
