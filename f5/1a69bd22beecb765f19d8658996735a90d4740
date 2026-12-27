@@ -1,0 +1,30 @@
+docs/index.html
+  s_5ba7f45a315d34::t_c5f38aca4e2256 132,156-157,305-307,327-328,382,384-391,393-427
+  s_5ba7f45a315d34::t_75658c1cbc05a1 383,392
+  s_5ba7f45a315d34::t_bc3ad54063eba7 66,74,133
+README.md
+  h_6b161f7acbd605 166-168,170-172,174-181
+  s_5ba7f45a315d34::t_75658c1cbc05a1 169,173
+  s_5ba7f45a315d34::t_c5f38aca4e2256 19-20,102,104-106,129-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f51a69bd22beecb765f19d8658996735a90d4740",
+  "prompts": {},
+  "humans": {
+    "h_6b161f7acbd605": {
+      "author": "s0nia <yas0e@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_5ba7f45a315d34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d663f3d2-3c38-4ba0-9060-fb4d4e98bc16",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "s0nia <yas0e@users.noreply.github.com>"
+    }
+  }
+}
